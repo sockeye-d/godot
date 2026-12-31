@@ -3699,6 +3699,25 @@ void GDScriptAnalyzer::reduce_call(GDScriptParser::CallNode *p_call, bool p_is_a
 		}
 #endif // DEBUG_ENABLED
 
+		if (all_is_constant && method_flags.has_flag(METHOD_FLAG_COMPILE_CONST)) {
+			// Can call on compilation.
+			Vector<const Variant *> args;
+			for (const GDScriptParser::ExpressionNode *arg : p_call->arguments) {
+				args.push_back(&(arg->reduced_value));
+			}
+
+			Callable::CallError err;
+			MethodInfo info;
+			const MethodBind *method = ClassDB::get_method(base_type.native_type, p_call->function_name);
+			CRASH_COND(method == nullptr);
+			Variant value = method->call(Engine::get_singleton()->get_singleton_object(base_type.native_type), args.ptrw(), args.size(), err);
+
+			if (err.error == Callable::CallError::CALL_OK) {
+				p_call->is_constant = true;
+				p_call->reduced_value = value;
+			}
+		}
+
 		call_type = return_type;
 	} else {
 		bool found = false;
